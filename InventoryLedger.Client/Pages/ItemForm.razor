@@ -1,0 +1,178 @@
+@page "/items/create"
+@page "/items/edit/{ItemId:int}"
+@using InventoryLedger.Client.Models
+@using InventoryLedger.Client.Services
+@inject InventoryApiService ApiService
+@inject NavigationManager Navigation
+
+<PageTitle>@(IsEditMode ? "Edit Item" : "Create Item")</PageTitle>
+
+<h3>@(IsEditMode ? "Edit Item" : "Create New Item")</h3>
+
+@if (errorMessage != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        @errorMessage
+        <button type="button" class="btn-close" @onclick="() => errorMessage = null"></button>
+    </div>
+}
+
+@if (loading)
+{
+    <div class="text-center">
+        <div class="spinner-border" role="status">
+            <span class="visually-hidden">Loading...</span>
+        </div>
+    </div>
+}
+else
+{
+    <div class="row">
+        <div class="col-md-6">
+            <EditForm Model="@model" OnValidSubmit="HandleSubmit">
+                <DataAnnotationsValidator />
+                <ValidationSummary class="text-danger" />
+
+                <div class="mb-3">
+                    <label class="form-label">SKU</label>
+                    <InputText @bind-Value="model.Sku" class="form-control" placeholder="Enter SKU" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Name</label>
+                    <InputText @bind-Value="model.Name" class="form-control" placeholder="Enter item name" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Unit Price</label>
+                    <InputNumber @bind-Value="model.UnitPrice" class="form-control" placeholder="0.00" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Low Stock Threshold</label>
+                    <InputNumber @bind-Value="model.LowStockThreshold" class="form-control" placeholder="10" />
+                    <small class="form-text text-muted">Alert when stock falls below this level</small>
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-primary" disabled="@saving">
+                        @if (saving)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1"></span>
+                        }
+                        @(IsEditMode ? "Update Item" : "Create Item")
+                    </button>
+                    <button type="button" class="btn btn-secondary" @onclick="Cancel">Cancel</button>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public int? ItemId { get; set; }
+
+    private bool IsEditMode => ItemId.HasValue;
+    private ItemFormModel model = new();
+    private bool loading = false;
+    private bool saving = false;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (IsEditMode)
+        {
+            loading = true;
+            try
+            {
+                var item = await ApiService.GetItemAsync(ItemId!.Value);
+                if (item != null)
+                {
+                    model.Sku = item.Sku;
+                    model.Name = item.Name;
+                    model.UnitPrice = item.UnitPrice;
+                    model.LowStockThreshold = item.LowStockThreshold;
+                }
+                else
+                {
+                    errorMessage = "Item not found";
+                }
+            }
+            catch (Exception ex)
+            {
+                errorMessage = $"Error loading item: {ex.Message}";
+            }
+            finally
+            {
+                loading = false;
+            }
+        }
+    }
+
+    private async Task HandleSubmit()
+    {
+        saving = true;
+        errorMessage = null;
+
+        try
+        {
+            HttpResponseMessage response;
+
+            if (IsEditMode)
+            {
+                var dto = new ItemUpdateDto
+                {
+                    Sku = model.Sku,
+                    Name = model.Name,
+                    UnitPrice = model.UnitPrice,
+                    LowStockThreshold = model.LowStockThreshold
+                };
+                response = await ApiService.UpdateItemAsync(ItemId!.Value, dto);
+            }
+            else
+            {
+                var dto = new ItemCreateDto
+                {
+                    Sku = model.Sku,
+                    Name = model.Name,
+                    UnitPrice = model.UnitPrice,
+                    LowStockThreshold = model.LowStockThreshold
+                };
+                response = await ApiService.CreateItemAsync(dto);
+            }
+
+            if (response.IsSuccessStatusCode)
+            {
+                Navigation.NavigateTo("/items");
+            }
+            else
+            {
+                var content = await response.Content.ReadAsStringAsync();
+                errorMessage = $"Error: {response.StatusCode} - {content}";
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error saving item: {ex.Message}";
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private void Cancel()
+    {
+        Navigation.NavigateTo("/items");
+    }
+
+    public class ItemFormModel
+    {
+        public string Sku { get; set; } = "";
+        public string Name { get; set; } = "";
+        public decimal UnitPrice { get; set; }
+        public int LowStockThreshold { get; set; } = 10;
+    }
+}
+

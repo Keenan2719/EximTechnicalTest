@@ -1,0 +1,213 @@
+@page "/items/{ItemId:int}/transactions"
+@using InventoryLedger.Client.Models
+@using InventoryLedger.Client.Services
+@inject InventoryApiService ApiService
+@inject NavigationManager Navigation
+
+<PageTitle>Transactions</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h3>Stock Transactions</h3>
+        @if (item != null)
+        {
+            <p class="text-muted">
+                <strong>@item.Name</strong> (SKU: @item.Sku) - Current Stock: <strong>@item.OnHand</strong>
+            </p>
+        }
+    </div>
+    <button class="btn btn-secondary" @onclick="GoBack">
+        <i class="bi bi-arrow-left"></i> Back to Items
+    </button>
+</div>
+
+@if (errorMessage != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        @errorMessage
+        <button type="button" class="btn-close" @onclick="() => errorMessage = null"></button>
+    </div>
+}
+
+@if (successMessage != null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        @successMessage
+        <button type="button" class="btn-close" @onclick="() => successMessage = null"></button>
+    </div>
+}
+
+<div class="row">
+    <div class="col-md-4">
+        <div class="card mb-3">
+            <div class="card-header">
+                <h5 class="mb-0">Record New Transaction</h5>
+            </div>
+            <div class="card-body">
+                <EditForm Model="@transactionModel" OnValidSubmit="HandleSubmit">
+                    <div class="mb-3">
+                        <label class="form-label">Quantity Change</label>
+                        <InputNumber @bind-Value="transactionModel.QuantityChange" class="form-control" />
+                        <small class="form-text text-muted">Positive for receipt, negative for issue</small>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Reference</label>
+                        <InputText @bind-Value="transactionModel.Reference" class="form-control" placeholder="e.g., PO-1234, Adjustment" />
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100" disabled="@saving">
+                        @if (saving)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1"></span>
+                        }
+                        Record Transaction
+                    </button>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">Transaction History</h5>
+            </div>
+            <div class="card-body">
+                @if (loading)
+                {
+                    <div class="text-center">
+                        <div class="spinner-border" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                    </div>
+                }
+                else if (transactions.Count == 0)
+                {
+                    <div class="alert alert-info">No transactions recorded yet.</div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th class="text-end">Change</th>
+                                    <th>Reference</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var tx in transactions)
+                                {
+                                    <tr>
+                                        <td>@tx.Timestamp.LocalDateTime.ToString("g")</td>
+                                        <td class="text-end">
+                                            <span class="badge @(tx.QuantityChange > 0 ? "bg-success" : "bg-danger")">
+                                                @(tx.QuantityChange > 0 ? "+" : "")@tx.QuantityChange
+                                            </span>
+                                        </td>
+                                        <td>@tx.Reference</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public int ItemId { get; set; }
+
+    private ItemDto? item;
+    private List<TransactionDto> transactions = new();
+    private TransactionFormModel transactionModel = new();
+    private bool loading = true;
+    private bool saving = false;
+    private string? errorMessage;
+    private string? successMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        loading = true;
+        errorMessage = null;
+        try
+        {
+            item = await ApiService.GetItemAsync(ItemId);
+            if (item == null)
+            {
+                errorMessage = "Item not found";
+                return;
+            }
+
+            transactions = await ApiService.GetTransactionsAsync(ItemId);
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error loading data: {ex.Message}";
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private async Task HandleSubmit()
+    {
+        saving = true;
+        errorMessage = null;
+        successMessage = null;
+
+        try
+        {
+            var dto = new TransactionCreateDto
+            {
+                QuantityChange = transactionModel.QuantityChange,
+                Reference = transactionModel.Reference
+            };
+
+            var response = await ApiService.CreateTransactionAsync(ItemId, dto);
+
+            if (response.IsSuccessStatusCode)
+            {
+                successMessage = "Transaction recorded successfully";
+                transactionModel = new TransactionFormModel();
+                await LoadData();
+            }
+            else
+            {
+                var content = await response.Content.ReadAsStringAsync();
+                errorMessage = $"Error: {response.StatusCode} - {content}";
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error recording transaction: {ex.Message}";
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private void GoBack()
+    {
+        Navigation.NavigateTo("/items");
+    }
+
+    public class TransactionFormModel
+    {
+        public int QuantityChange { get; set; }
+        public string? Reference { get; set; }
+    }
+}
+

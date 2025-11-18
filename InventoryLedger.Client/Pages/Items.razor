@@ -1,0 +1,170 @@
+@page "/items"
+@using InventoryLedger.Client.Models
+@using InventoryLedger.Client.Services
+@inject InventoryApiService ApiService
+@inject NavigationManager Navigation
+
+<PageTitle>Items</PageTitle>
+
+<h3>Inventory Items</h3>
+
+@if (errorMessage != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        @errorMessage
+        <button type="button" class="btn-close" @onclick="() => errorMessage = null"></button>
+    </div>
+}
+
+<div class="mb-3 d-flex justify-content-between">
+    <div class="input-group" style="max-width: 400px;">
+        <input type="text" class="form-control" placeholder="Search by SKU or Name" 
+               @bind="searchQuery" @bind:event="oninput" @onkeyup="SearchItems" />
+        <button class="btn btn-outline-secondary" @onclick="SearchItems">
+            <i class="bi bi-search"></i> Search
+        </button>
+    </div>
+    <button class="btn btn-primary" @onclick="NavigateToCreate">
+        <i class="bi bi-plus-circle"></i> Add New Item
+    </button>
+</div>
+
+@if (loading)
+{
+    <div class="text-center">
+        <div class="spinner-border" role="status">
+            <span class="visually-hidden">Loading...</span>
+        </div>
+    </div>
+}
+else if (items.Count == 0)
+{
+    <div class="alert alert-info">No items found. Click "Add New Item" to get started.</div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-striped table-hover">
+            <thead>
+                <tr>
+                    <th>SKU</th>
+                    <th>Name</th>
+                    <th class="text-end">Unit Price</th>
+                    <th class="text-end">On Hand</th>
+                    <th class="text-end">Low Stock Alert</th>
+                    <th class="text-end">Inventory Value</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in items)
+                {
+                    <tr class="@(item.OnHand <= item.LowStockThreshold ? "table-warning" : "")">
+                        <td><strong>@item.Sku</strong></td>
+                        <td>@item.Name</td>
+                        <td class="text-end">@item.UnitPrice.ToString("C")</td>
+                        <td class="text-end">
+                            @item.OnHand
+                            @if (item.OnHand <= item.LowStockThreshold)
+                            {
+                                <span class="badge bg-warning text-dark ms-1">Low</span>
+                            }
+                        </td>
+                        <td class="text-end">@item.LowStockThreshold</td>
+                        <td class="text-end">@((item.OnHand * item.UnitPrice).ToString("C"))</td>
+                        <td>
+                            <div class="btn-group btn-group-sm">
+                                <button class="btn btn-outline-primary" @onclick="() => NavigateToEdit(item.Id)">
+                                    Edit
+                                </button>
+                                <button class="btn btn-outline-success" @onclick="() => NavigateToTransactions(item.Id)">
+                                    Transactions
+                                </button>
+                                <button class="btn btn-outline-danger" @onclick="() => DeleteItem(item.Id)">
+                                    Delete
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private List<ItemDto> items = new();
+    private bool loading = true;
+    private string? errorMessage;
+    private string searchQuery = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadItems();
+    }
+
+    private async Task LoadItems()
+    {
+        loading = true;
+        errorMessage = null;
+        try
+        {
+            items = await ApiService.GetItemsAsync(string.IsNullOrWhiteSpace(searchQuery) ? null : searchQuery);
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error loading items: {ex.Message}";
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private async Task SearchItems()
+    {
+        await LoadItems();
+    }
+
+    private void NavigateToCreate()
+    {
+        Navigation.NavigateTo("/items/create");
+    }
+
+    private void NavigateToEdit(int id)
+    {
+        Navigation.NavigateTo($"/items/edit/{id}");
+    }
+
+    private void NavigateToTransactions(int id)
+    {
+        Navigation.NavigateTo($"/items/{id}/transactions");
+    }
+
+    private async Task DeleteItem(int id)
+    {
+        if (!await JSRuntime.InvokeAsync<bool>("confirm", "Are you sure you want to delete this item?"))
+            return;
+
+        try
+        {
+            var response = await ApiService.DeleteItemAsync(id);
+            if (response.IsSuccessStatusCode)
+            {
+                await LoadItems();
+            }
+            else
+            {
+                errorMessage = $"Error deleting item: {response.StatusCode}";
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Error deleting item: {ex.Message}";
+        }
+    }
+
+    [Inject]
+    private IJSRuntime JSRuntime { get; set; } = default!;
+}
+

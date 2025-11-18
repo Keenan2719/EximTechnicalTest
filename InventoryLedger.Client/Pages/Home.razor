@@ -1,0 +1,53 @@
+﻿@page "/"
+
+<PageTitle>Inventory Ledger</PageTitle>
+
+<div class="text-center mb-5">
+    <h1 class="display-4">Inventory Ledger</h1>
+    <p class="lead">Manage your inventory with ease</p>
+</div>
+
+<div class="row g-4">
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body text-center">
+                <i class="bi bi-box-seam display-1 text-primary"></i>
+                <h5 class="card-title mt-3">Manage Items</h5>
+                <p class="card-text">Create, edit, and delete inventory items. Track SKUs, prices, and stock levels.</p>
+                <a href="/items" class="btn btn-primary">Go to Items</a>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body text-center">
+                <i class="bi bi-graph-up display-1 text-success"></i>
+                <h5 class="card-title mt-3">Inventory Summary</h5>
+                <p class="card-text">View total inventory value, stock levels, and identify low-stock items.</p>
+                <a href="/summary" class="btn btn-success">View Summary</a>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body text-center">
+                <i class="bi bi-arrow-left-right display-1 text-info"></i>
+                <h5 class="card-title mt-3">Stock Transactions</h5>
+                <p class="card-text">Record receipts, issues, and adjustments. Track all inventory movements.</p>
+                <a href="/items" class="btn btn-info">Get Started</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="mt-5">
+    <h3>Quick Stats</h3>
+    <ul class="list-unstyled">
+        <li><i class="bi bi-check-circle-fill text-success"></i> Real-time inventory tracking</li>
+        <li><i class="bi bi-check-circle-fill text-success"></i> Low stock alerts</li>
+        <li><i class="bi bi-check-circle-fill text-success"></i> Transaction history</li>
+        <li><i class="bi bi-check-circle-fill text-success"></i> Inventory valuation</li>
+    </ul>
+</div>
