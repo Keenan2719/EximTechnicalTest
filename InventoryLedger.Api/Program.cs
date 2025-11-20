@@ -5,11 +5,11 @@ using Microsoft.Extensions.Logging;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// EF Core + SQLite
+// Adding EF Core + SQLite Context
 builder.Services.AddDbContext<AppDbContext>(o =>
     o.UseSqlite(builder.Configuration.GetConnectionString("Default") ?? "Data Source=inventory.db"));
 
-// CORS for local dev (Blazor will run on a different port)
+// CORS for local dev and testing
 builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
     p.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod()));
 
@@ -22,7 +22,6 @@ app.UseCors();
 app.UseSwagger();
 app.UseSwaggerUI();
 
-// Auto-migrate + seed data (with logging)
 using (var scope = app.Services.CreateScope())
 {
     var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
@@ -53,11 +52,14 @@ app.MapGet("/api/items", async (AppDbContext db, string? q) =>
 
     var items = await query
         .OrderBy(i => i.Sku)
-        .Select(i => new
-        {
-            i.Id, i.Sku, i.Name, i.UnitPrice, i.LowStockThreshold,
-            OnHand = i.Transactions.Sum(t => (int?)t.QuantityChange) ?? 0
-        })
+        .Select(i => new ItemDto(
+            i.Id, 
+            i.Sku, 
+            i.Name, 
+            i.UnitPrice, 
+            i.LowStockThreshold,
+            i.Transactions.Sum(t => (int?)t.QuantityChange) ?? 0
+        ))
         .ToListAsync();
 
     return Results.Ok(items);
@@ -67,11 +69,14 @@ app.MapGet("/api/items/{id:int}", async (AppDbContext db, int id) =>
 {
     var item = await db.Items.Include(i => i.Transactions)
         .Where(i => i.Id == id)
-        .Select(i => new
-        {
-            i.Id, i.Sku, i.Name, i.UnitPrice, i.LowStockThreshold,
-            OnHand = i.Transactions.Sum(t => (int?)t.QuantityChange) ?? 0
-        })
+        .Select(i => new ItemDto(
+            i.Id, 
+            i.Sku, 
+            i.Name, 
+            i.UnitPrice, 
+            i.LowStockThreshold,
+            i.Transactions.Sum(t => (int?)t.QuantityChange) ?? 0
+        ))
         .FirstOrDefaultAsync();
 
     return item is null ? Results.NotFound() : Results.Ok(item);
@@ -152,14 +157,17 @@ app.MapGet("/api/items/{id:int}/transactions", async (AppDbContext db, int id) =
 
     var txs = await db.StockTransactions
         .Where(t => t.ItemId == id)
-        .OrderByDescending(t => t.Timestamp)
-        .Select(t => new TransactionDto(t.Id, t.QuantityChange, t.Timestamp, t.Reference))
         .ToListAsync();
 
-    return Results.Ok(txs);
+    var sorted = txs
+        .OrderByDescending(t => t.Timestamp)
+        .Select(t => new TransactionDto(t.Id, t.QuantityChange, t.Timestamp, t.Reference))
+        .ToList();
+
+    return Results.Ok(sorted);
 });
 
-// -------- Inventory summary (aggregate) ----------
+// -------- Inventory summary----------
 app.MapGet("/api/inventory/summary", async (AppDbContext db, bool lowOnly) =>
 {
     var rows = await db.Items
@@ -210,7 +218,8 @@ static void Seed(AppDbContext db)
     db.SaveChanges();
 }
 
-// -------- DTOs (kept here for Task 1 simplicity) ----------
+// -------- DTOs----------
+record ItemDto(int Id, string Sku, string Name, decimal UnitPrice, int LowStockThreshold, int OnHand);
 record ItemCreate(string Sku, string Name, decimal UnitPrice, int LowStockThreshold);
 record ItemUpdate(string Sku, string Name, decimal UnitPrice, int LowStockThreshold);
 record TransactionCreate(int QuantityChange, DateTimeOffset? Timestamp, string? Reference);
