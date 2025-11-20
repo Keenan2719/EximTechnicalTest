@@ -2,6 +2,10 @@
 
 A lightweight inventory management system built with ASP.NET Core Web API and Blazor WebAssembly.
 
+## Video Demo
+
+A complete walkthrough video demonstrating the project's features, architecture, and design decisions is available.
+
 ## Prerequisites
 
 - [.NET 9.0 SDK](https://dotnet.microsoft.com/download/dotnet/9.0)
@@ -35,21 +39,27 @@ The Blazor WASM app will start on `http://localhost:5142` (or similar). Open thi
 
 ## Features
 
-### Task 1: API Backend ✅
-- **Data Model**: Item and StockTransaction entities with EF Core
-- **Database**: SQLite with automatic migrations
+### Data Model and Web API
+- **Data Model**: Item and StockTransaction entities with EF Core and relational modeling
+- **Database**: SQLite with automatic migrations and seed data
 - **CRUD Operations**: Full item management (create, read, update, delete)
-- **Stock Transactions**: Record and view inventory movements
+- **Stock Transactions**: Record and view inventory movements with transaction history
 - **Inventory Summary**: Aggregate queries showing total value, units, and low-stock alerts
 - **Validation**: Server-side input validation with meaningful HTTP responses
-- **Seed Data**: Pre-populated sample items and transactions
+- **CORS Support**: Configured for cross-origin requests from the Blazor app
 
-### Task 2: Blazor WASM Client ✅
-- **Items Page**: Browse, search, create, edit, and delete inventory items
-- **Transaction Page**: Record stock movements (receipts/issues) with history
-- **Summary Dashboard**: View inventory metrics with low-stock filtering
+### Blazor WebAssembly Client
+- **Items Management**: Browse, search (by SKU/name), create, edit, and delete inventory items
+- **Stock Transactions**: Record stock movements (receipts/issues) with full transaction history
+- **Inventory Summary Dashboard**: View total inventory value, units, and low-stock items with filtering
 - **Error Handling**: User-friendly error messages for API failures
-- **Clean UI**: Bootstrap-based responsive design
+- **Responsive UI**: Bootstrap 5-based clean and usable design
+
+### Testing and Quality
+- **Automated Tests**: Business logic and API behavior tests included
+- **Aggregate Queries**: Total inventory value, low-stock count, and per-item calculations
+- **Logging**: Structured logging for database operations and errors
+- **Configuration**: Environment-based settings with appsettings.json
 
 ## API Endpoints
 
@@ -77,7 +87,10 @@ InventoryLedger.sln
 ├── InventoryLedger.Api/          # ASP.NET Core Web API
 │   ├── Data/                     # EF Core DbContext
 │   ├── Domain/                   # Entity models (Item, StockTransaction)
-│   └── Program.cs                # API endpoints and configuration
+│   ├── Migrations/               # EF Core migrations
+│   └── Program.cs                # Minimal API endpoints and configuration
+├── InventoryLedger.Api.Tests/    # Unit tests
+│   └── InventoryBusinessLogicTests.cs
 └── InventoryLedger.Client/       # Blazor WebAssembly
     ├── Models/                   # DTOs for API communication
     ├── Services/                 # API service layer
@@ -91,18 +104,31 @@ InventoryLedger.sln
 - **Database**: Entity Framework Core with SQLite
 - **Frontend**: Blazor WebAssembly
 - **Styling**: Bootstrap 5
+- **Testing**: xUnit with FluentAssertions
+
+## Implementation Highlights
+
+### Backend Design
+- **Minimal APIs**: Clean, focused endpoint definitions for rapid development
+- **DTOs**: Separation between domain models and API contracts for maintainability
+- **SQLite Compatibility**: Client-side evaluation for DateTimeOffset ordering to work around SQLite limitations
+- **Automatic Migrations**: Database schema updates applied on startup for developer convenience
+
+### Frontend Architecture
+- **Service Layer**: `InventoryApiService` abstracts all HTTP communication
+- **Component Separation**: Distinct pages for items, transactions, and summary views
+- **Real-time Calculations**: Current on-hand quantities computed from transaction history
+- **Visual Indicators**: Low-stock items highlighted for quick identification
+
+### Data Integrity
+- **Transactional Consistency**: Stock levels calculated from transaction ledger (source of truth)
+- **Validation**: SKU uniqueness, required fields, and positive unit prices enforced
+- **Referential Integrity**: Foreign key relationships maintained between Items and Transactions
 
 ## Development Notes
 
-- The API uses CORS to allow cross-origin requests from the Blazor app
 - Database migrations are applied automatically on startup
-- Sample data is seeded on first run
-- Low stock items are highlighted in yellow in the UI
+- Sample data (3 items with transactions) is seeded on first run
+- Low stock items are highlighted in yellow when on-hand quantity is at or below the threshold
 - All currency values are formatted according to local culture settings
-
-## Next Steps (Task 3)
-
-- [ ] Add automated tests (unit/integration)
-- [ ] Add logging infrastructure
-- [ ] Create SOLUTION.md with architecture details
-- [ ] Record video walkthrough
+- The API includes Swagger/OpenAPI documentation available at `/swagger`
